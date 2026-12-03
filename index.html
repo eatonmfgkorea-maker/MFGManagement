@@ -282,6 +282,35 @@
   .df-t td small { display:block; font-size:11px; color:var(--muted); }
   .pm table.at.df-t td.df-pb { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .df-re { color:var(--acc); font-weight:900; }
+  .pm.wide.dfw { max-width:min(1560px, 97vw); }
+  .pm.dfw table.at.df-t td { white-space:nowrap; }
+  .pm.dfw table.at.df-t td.df-pb { max-width:600px; }
+  .pm table.at.df-t td.df-pgc { max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--sub); }
+  .df-st { display:inline-block; font-size:12px; font-weight:900; padding:1px 7px; border:1.5px solid var(--acc); color:var(--acc); white-space:nowrap; }
+  .df-st.dn { border-color:var(--ink); background:var(--ink); color:var(--bg); }
+  .df-flt button { height:36px; padding:0 14px; white-space:nowrap; }
+  .df-dh em.df-op { color:var(--acc); }
+  .df-dh em.df-dn { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .df-pg { margin-top:22px; border-top:2px solid var(--ink); padding-top:14px; }
+  .df-pg h3 { margin:0 0 6px; font-size:16px; font-weight:900; }
+  .df-pl { list-style:none; margin:0; padding:0; }
+  .df-pl li { display:grid; grid-template-columns:54px minmax(0,1fr); gap:10px; padding:10px 0; border-bottom:1px solid var(--num); font-size:14px; }
+  .df-pl .dd { font-weight:700; font-variant-numeric:tabular-nums; }
+  .df-pl p { margin:0; white-space:pre-wrap; line-height:1.6; }
+  .df-pl b { display:inline-block; font-size:12px; font-weight:900; margin-bottom:3px; }
+  .df-pl li.k-done b { background:var(--ink); color:var(--bg); padding:1px 7px; }
+  .df-pl li.k-reopen b { color:var(--acc); }
+  .df-pl small { display:block; margin-top:3px; font-size:12px; color:var(--muted); }
+  .df-pl small a { text-decoration:underline; cursor:pointer; }
+  .df-pgf { display:grid; grid-template-columns:150px minmax(0,1fr); gap:10px; margin-top:12px; align-items:start; }
+  .df-pgf input[type=date], .df-pgf textarea { width:100%; height:42px; padding:0 10px; border:1.5px solid var(--ink); border-radius:2px; background:#F7F6F2; color:var(--ink); font:inherit; font-size:15px; }
+  .df-pgf textarea { height:auto; padding:9px 10px; line-height:1.55; resize:vertical; }
+  .df-pgf input:focus, .df-pgf textarea:focus { outline:none; border-color:var(--acc); background:#fff; }
+  .df-pgb { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  .df-pgb .btn-p { padding:0 22px; height:40px; }
+  .df-pgb .btn-o { height:40px; padding:0 22px; border:2px solid var(--ink); border-radius:2px; background:none; color:var(--ink); font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+  .df-pgb .msg { flex:1; min-width:140px; }
+  @media (max-width:640px) { .df-pgf { grid-template-columns:minmax(0,1fr); } .pm.dfw table.at.df-t td.df-pb { max-width:260px; } }
   .df-det { margin-top:14px; }
   .df-dh { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; border-bottom:2px solid var(--ink); padding-bottom:10px; }
   .df-dh b { font-size:24px; font-weight:900; letter-spacing:-0.03em; }
@@ -1316,10 +1345,27 @@
   var DF_PLAN_LINE = { '1PC': '1PC', '2PC': '2PC', 'A/FLVV': 'Auto Module FLVV', 'M/FLVV': 'Manual FLVV', 'C/FLVV': 'Combo FLVV', 'A/GVV': 'Auto GVV', 'M/GVV': 'New(MNL) GVV', 'LVS': 'LVS', 'UCC': 'UCC', 'MEM': 'Membrane', 'FTIV': 'FTIV', 'New ICV': 'New ICV', 'Old ICV': 'Old ICV' };
   var DF_KINDS = ['설비', '자재', '품질'];
   var DF_MAIL_URL = 'https://script.google.com/macros/s/AKfycbzeEfPyQWHFUWeKBXalMVTUy4GtaWcVfq4A9UAvp1biOq2snfiCiNYhtIap7R_41nP_/exec';   // «불량 공지 메일» 웹앱 (관리자 화면에서 바꾸면 그 값 우선)
-  var dfLists = null, dfRows = null, dfView = 'new', dfCur = null, dfEdit = null, dfFiles = [], dfRec = '최초', dfKind = [], dfAfterLogin = false, dfUrls = {};
+  var dfLists = null, dfRows = null, dfView = 'new', dfCur = null, dfEdit = null, dfFiles = [], dfRec = '최초', dfKind = [], dfAfterLogin = false, dfUrls = {}, dfProg = null, dfFlt = 'open', dfPgEd = null;
   function dfMine(r) { return me && (me.isAdmin || String(r.created_by || '').toLowerCase() === String(me.email || '').toLowerCase()); }
+  // 진행 내용 · 완료 처리 — 표 defect_progress (kind prog 진행 / done 완료 / reopen 다시 진행중). 완료 여부 = 가장 나중에 쓴 done·reopen 이 done 인가. 표가 없으면(SQL 전) dfProg=null → 예전 화면 그대로
+  function dfLoadProg() {
+    return client.from('defect_progress').select('*').order('id', { ascending: false }).limit(1000).then(function (r) {
+      if (r.error) { dfProg = null; return; }
+      var M = {}; (r.data || []).forEach(function (x) { (M[x.notice_id] = M[x.notice_id] || []).push(x); });
+      Object.keys(M).forEach(function (k) { M[k].sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id; }); });
+      dfProg = M;
+    }, function () { dfProg = null; });
+  }
+  function dfSt(r) {
+    var L = (dfProg && dfProg[r.id]) || [], s = null, last = null;
+    L.forEach(function (x) { if (x.kind !== 'prog' && (!s || x.id > s.id)) s = x; if (x.body) last = x; });
+    return { L: L, done: s && s.kind === 'done' ? s : null, last: last };
+  }
+  function dfMD(d) { var m = /^(\d+)-(\d+)-(\d+)/.exec(d || ''); return m ? +m[2] + '/' + +m[3] : ''; }
+  function dfAge(r) { var a = new Date(r.d + 'T00:00:00'), n = new Date(); n.setHours(0, 0, 0, 0); var k = Math.round((n - a) / 864e5) + 1; return k > 0 ? k + '일째' : ''; }
   function dfLoad(force) {
     var jobs = [];
+    if (!dfProg || force) jobs.push(dfLoadProg());
     if (!dfLists || force) jobs.push(client.from('prod_state').select('data').eq('section', 'DEFECT').eq('key', 'lists').then(function (r) {
       var d = (!r.error && r.data && r.data[0] && r.data[0].data) || {};
       dfLists = { mailUrl: d.mailUrl || DF_MAIL_URL, reporters: d.reporters && d.reporters.length ? d.reporters : DF_DEF.reporters.slice(), procs: { TCP: (d.procs && d.procs.TCP) || DF_DEF.procs.TCP.slice(), FE: (d.procs && d.procs.FE) || DF_DEF.procs.FE.slice() } };
@@ -1387,6 +1433,7 @@
     var b = $('dfBody'); if (!b) return;
     document.querySelectorAll('#dfSeg button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-v') === (dfView === 'det' ? 'list' : dfView)); });
     $('dfSub').textContent = dfView === 'new' ? (dfEdit ? dfDay(dfEdit.d) + ' 공지 고치는 중' : '') : (dfRows ? dfRows.length + '건' : '');
+    var pmEl = b.closest('.pm'); if (pmEl) pmEl.classList.toggle('dfw', dfView === 'list');
     if (dfView === 'list') return dfPaintList(b);
     if (dfView === 'det') return dfPaintDet(b);
     dfPaintForm(b);
@@ -1602,16 +1649,72 @@
   }
   // ---------- 목록 ----------
   function dfPaintList(b) {
-    b.innerHTML = '<div class="act-ctl"><input type="search" id="dfQ" placeholder="라인 · 공정 · 제품명 · 보고자 · 내용 찾기" value="' + esc(dfForm.q || '') + '"></div><div id="dfTbl"></div>';
+    var P = !!dfProg, all = dfRows || [], nD = P ? all.filter(function (r) { return dfSt(r).done; }).length : 0;
+    b.innerHTML = '<div class="act-ctl">' + (P ? '<div class="seg df-flt" id="dfFlt"><button type="button" data-f="open">진행중 ' + (all.length - nD) + '</button><button type="button" data-f="done">완료 ' + nD + '</button><button type="button" data-f="all">전체 ' + all.length + '</button></div>' : '') + '<input type="search" id="dfQ" placeholder="라인 · 공정 · 제품명 · 보고자 · 내용 찾기" value="' + esc(dfForm.q || '') + '"></div><div id="dfTbl"></div>';
     var draw = function () {
       var q = String($('dfQ').value || '').toLowerCase().replace(/\s+/g, ''); dfForm.q = $('dfQ').value;
-      var rows = (dfRows || []).filter(function (r) { return !q || [r.d, r.kind, r.line, r.proc, r.product, r.reporter, r.problem, r.action, r.etc, r.recur].join(' ').toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0; });
-      $('dfTbl').innerHTML = rows.length ? '<div class="tbl-wrap"><table class="at df-t"><thead><tr><th class="l">날짜</th><th class="l">유형</th><th class="l">라인</th><th class="l">공정</th><th class="l">제품명</th><th class="l">보고자</th><th>Down Time</th><th class="l">문제점</th><th>재발</th><th>사진</th></tr></thead><tbody>' +
-        rows.map(function (r) { var m = dfDur(dfT(r.dt_start), dfT(r.dt_end)); return '<tr data-id="' + r.id + '"><td class="l">' + esc(dfDay(r.d)) + '</td><td class="l">' + esc(dfKS(r.kind)) + '</td><td class="l">' + esc(r.line) + '</td><td class="l nm">' + esc(r.proc || '') + '</td><td class="l">' + esc(r.product || '') + '</td><td class="l">' + esc(r.reporter) + '</td><td>' + esc(r.dt_start || r.dt_end ? dfT(r.dt_start) + '~' + dfT(r.dt_end) : '') + (m ? '<small>' + m + '</small>' : '') + '</td><td class="l df-pb">' + esc(r.problem || '') + '</td><td' + (r.recur === '재발' ? ' class="df-re"' : '') + '>' + esc(r.recur) + '</td><td>' + ((r.photos || []).length || '') + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' : '<div class="pl-none">' + (q ? '찾는 공지가 없습니다.' : '아직 공지가 없습니다.') + '</div>';
-      $('dfTbl').querySelectorAll('tr[data-id]').forEach(function (tr) { tr.onclick = function () { var id = +tr.getAttribute('data-id'); dfCur = dfRows.filter(function (x) { return x.id === id; })[0]; dfView = 'det'; dfPaint(); }; });
+      document.querySelectorAll('#dfFlt button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-f') === dfFlt); });
+      var rows = all.filter(function (r) {
+        var S = P ? dfSt(r) : null;
+        if (P && dfFlt !== 'all' && (dfFlt === 'done') !== !!S.done) return false;
+        return !q || [r.d, r.kind, r.line, r.proc, r.product, r.reporter, r.problem, r.action, r.etc, r.recur].concat(S ? S.L.map(function (x) { return x.body; }) : []).join(' ').toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0;
+      });
+      $('dfTbl').innerHTML = rows.length ? '<div class="tbl-wrap"><table class="at df-t"><thead><tr><th class="l">날짜</th>' + (P ? '<th class="l">상태</th>' : '') + '<th class="l">유형</th><th class="l">라인</th><th class="l">공정</th><th class="l">제품명</th><th class="l">보고자</th><th>Down Time</th><th class="l">문제점</th>' + (P ? '<th class="l">진행 내용</th>' : '') + '<th>재발</th><th>사진</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          var m = dfDur(dfT(r.dt_start), dfT(r.dt_end)), S = P ? dfSt(r) : null;
+          return '<tr data-id="' + r.id + '"><td class="l">' + esc(dfDay(r.d)) + '</td>' +
+            (P ? '<td class="l">' + (S.done ? '<span class="df-st dn">완료</span><small>' + esc(dfMD(S.done.d)) + '</small>' : '<span class="df-st">진행중</span><small>' + esc(dfAge(r)) + '</small>') + '</td>' : '') +
+            '<td class="l">' + esc(dfKS(r.kind)) + '</td><td class="l">' + esc(r.line) + '</td><td class="l nm">' + esc(r.proc || '') + '</td><td class="l">' + esc(r.product || '') + '</td><td class="l">' + esc(r.reporter) + '</td><td>' + esc(r.dt_start || r.dt_end ? dfT(r.dt_start) + '~' + dfT(r.dt_end) : '') + (m ? '<small>' + m + '</small>' : '') + '</td><td class="l df-pb" title="' + esc(r.problem || '') + '">' + esc(r.problem || '') + '</td>' +
+            (P ? '<td class="l df-pgc">' + (S.last ? esc(dfMD(S.last.d) + ' ' + S.last.body) : '') + '</td>' : '') +
+            '<td' + (r.recur === '재발' ? ' class="df-re"' : '') + '>' + esc(r.recur) + '</td><td>' + ((r.photos || []).length || '') + '</td></tr>';
+        }).join('') +
+        '</tbody></table></div>' : '<div class="pl-none">' + (q ? '찾는 공지가 없습니다.' : P && dfFlt === 'open' && all.length ? '진행중인 공지가 없습니다.' : P && dfFlt === 'done' ? '완료된 공지가 없습니다.' : '아직 공지가 없습니다.') + '</div>';
+      $('dfTbl').querySelectorAll('tr[data-id]').forEach(function (tr) { tr.onclick = function () { var id = +tr.getAttribute('data-id'); dfCur = dfRows.filter(function (x) { return x.id === id; })[0]; dfPgEd = null; dfView = 'det'; dfPaint(); }; });
     };
+    document.querySelectorAll('#dfFlt button').forEach(function (x) { x.onclick = function () { dfFlt = x.getAttribute('data-f'); draw(); }; });
     $('dfQ').oninput = draw; draw();
+  }
+  // ---------- 진행 내용 · 완료 처리 (로그인한 사람 누구나 쓰기, 고치기·지우기는 쓴 사람·관리자) ----------
+  function dfPgPaint(r) {
+    var el = $('dfPg'), em = $('dfStEm'); if (!el) return;
+    if (!dfProg) { if (em) em.hidden = true; el.innerHTML = '<p class="act-note">진행 내용 · 완료 처리를 쓰려면 SQL «261203_불량 공지 진행 내용»을 먼저 실행하세요.</p>'; return; }
+    var S = dfSt(r), E = dfPgEd ? S.L.filter(function (x) { return x.id === dfPgEd; })[0] : null, my = String(me.email || '').toLowerCase();
+    if (!E) dfPgEd = null;
+    if (em) { em.hidden = false; em.textContent = S.done ? '완료 ' + dfMD(S.done.d) : '진행중 ' + dfAge(r); em.className = S.done ? 'df-dn' : 'df-op'; }
+    var form = function (d, t) { return '<div class="df-pgf"><input type="date" id="dfPgD" value="' + esc(d) + '"><textarea id="dfPgT" rows="3" placeholder="' + (E ? '' : '진행 내용 또는 완료 내용') + '">' + esc(t) + '</textarea></div>'; };
+    el.innerHTML = '<h3>진행 내용</h3>' +
+      (S.L.length ? '<ul class="df-pl">' + S.L.map(function (x) {
+        var mine = me.isAdmin || String(x.created_by || '').toLowerCase() === my;
+        return '<li class="k-' + esc(x.kind) + '"><span class="dd">' + esc(dfMD(x.d)) + '</span><div>' + (x.kind === 'done' ? '<b>완료</b>' : x.kind === 'reopen' ? '<b>다시 진행중</b>' : '') + (x.body ? '<p>' + esc(x.body) + '</p>' : '') +
+          '<small>' + esc(x.by_name || x.created_by || '') + (mine ? (x.kind !== 'reopen' ? ' · <a data-e="' + x.id + '">고치기</a>' : '') + ' · <a data-x="' + x.id + '">지우기</a>' : '') + '</small></div></li>';
+      }).join('') + '</ul>' : '<p class="act-note">아직 진행 내용이 없습니다.</p>') +
+      (E ? form(E.d, E.body || '') + '<div class="df-pgb"><button class="btn-p" type="button" id="dfPgSave">고친 내용 저장</button><button class="btn-l" type="button" id="dfPgCancel">취소</button><div id="dfPgMsg" class="msg"></div></div>'
+        : S.done ? '<div class="df-pgb"><button class="btn-o" type="button" id="dfPgRe">다시 진행중으로</button><div id="dfPgMsg" class="msg"></div></div>'
+        : form(ymd(new Date()), '') + '<div class="df-pgb"><button class="btn-p" type="button" id="dfPgAdd">진행 내용 추가</button><button class="btn-o" type="button" id="dfPgDone">완료 처리</button><div id="dfPgMsg" class="msg"></div></div><p class="act-note">완료 처리를 누르면 적은 내용이 완료 내용으로 저장됩니다.</p>');
+    var run = function (q) {
+      say('dfPgMsg', '저장 중…', true);
+      q.then(function (x) { if (x.error) throw x.error; if (!(x.data || []).length) throw new Error('쓴 사람·관리자만 할 수 있습니다'); dfPgEd = null; return dfLoadProg(); })
+        .then(function () { dfPgPaint(r); }).catch(function (e) { say('dfPgMsg', '저장하지 못했습니다: ' + errText(e)); });
+    };
+    var add = function (kind) {
+      var t = $('dfPgT') ? $('dfPgT').value.trim() : '', d = ($('dfPgD') && $('dfPgD').value) || ymd(new Date());
+      if (kind !== 'reopen' && !t) return say('dfPgMsg', kind === 'done' ? '완료 내용을 적어 주세요' : '진행 내용을 적어 주세요');
+      run(client.from('defect_progress').insert({ notice_id: r.id, kind: kind, d: d, body: t, by_name: me.name }).select());
+    };
+    if ($('dfPgAdd')) $('dfPgAdd').onclick = function () { add('prog'); };
+    if ($('dfPgDone')) $('dfPgDone').onclick = function () { add('done'); };
+    if ($('dfPgRe')) $('dfPgRe').onclick = function () { add('reopen'); };
+    if ($('dfPgCancel')) $('dfPgCancel').onclick = function () { dfPgEd = null; dfPgPaint(r); };
+    if ($('dfPgSave')) $('dfPgSave').onclick = function () {
+      var t = $('dfPgT').value.trim(), d = $('dfPgD').value || E.d;
+      if (!t) return say('dfPgMsg', '내용을 적어 주세요');
+      run(client.from('defect_progress').update({ d: d, body: t, updated_at: new Date().toISOString() }).eq('id', E.id).select());
+    };
+    el.querySelectorAll('a[data-e]').forEach(function (a) { a.onclick = function () { dfPgEd = +a.getAttribute('data-e'); dfPgPaint(r); var t = $('dfPgT'); if (t) t.focus(); }; });
+    el.querySelectorAll('a[data-x]').forEach(function (a) { var arm = false; a.onclick = function () {
+      if (!arm) { arm = true; a.textContent = '한 번 더 누르면 지웁니다'; setTimeout(function () { arm = false; if (a.isConnected) a.textContent = '지우기'; }, 3000); return; }
+      run(client.from('defect_progress').delete().eq('id', +a.getAttribute('data-x')).select());
+    }; });
   }
   // ---------- 보기 ----------
   // 유형은 "설비,품질" 처럼 누른 순서대로 저장. 짧게 = 설비·품질 / 길게 = ①설비 ②품질 (하나면 번호 없이)
@@ -1626,7 +1729,8 @@
         '■ Down Time: ' + dfDT(r) + (m ? ' (' + m + ')' : ''), '■ 재발 유무: ' + r.recur,
         '■ 문제점(원인)', r.problem || '-', '■ 조치사항', r.action || '-'])
       .concat(r.etc ? ['■ 기타', r.etc] : [])
-      .concat((r.photos || []).some(function (p) { return p && p.c; }) ? ['■ 사진 설명'].concat((r.photos || []).map(function (p, i) { return p && p.c ? '사진' + (i + 1) + ': ' + p.c : ''; }).filter(Boolean)) : []).join('\n');
+      .concat((r.photos || []).some(function (p) { return p && p.c; }) ? ['■ 사진 설명'].concat((r.photos || []).map(function (p, i) { return p && p.c ? '사진' + (i + 1) + ': ' + p.c : ''; }).filter(Boolean)) : [])
+      .concat((function () { var L = dfSt(r).L.filter(function (x) { return x.body; }); return L.length ? ['■ 진행 내용'].concat(L.map(function (x) { return dfMD(x.d) + ' ' + (x.kind === 'done' ? '[완료] ' : '') + x.body; })) : []; })()).join('\n');
   }
 
   function dfMobile() { try { return !!navigator.share && matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } }
@@ -1655,10 +1759,11 @@
     var r = dfCur; if (!r) { dfView = 'list'; return dfPaint(); }
     var m = dfDur(dfT(r.dt_start), dfT(r.dt_end)), ph = r.photos || [];
     var f = function (k, v, cls) { return '<div class="df-f' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><div>' + v + '</div></div>'; };
-    b.innerHTML = '<div class="df-det"><div class="df-dh"><b>' + esc(dfDay(r.d)) + ' · ' + (r.kind ? esc(dfKS(r.kind)) + ' · ' : '') + esc(r.line) + ' ' + esc(r.proc || '') + '</b>' + (r.recur === '재발' ? '<em class="df-re">재발</em>' : '<em>최초</em>') + '</div>' +
+    b.innerHTML = '<div class="df-det"><div class="df-dh"><b>' + esc(dfDay(r.d)) + ' · ' + (r.kind ? esc(dfKS(r.kind)) + ' · ' : '') + esc(r.line) + ' ' + esc(r.proc || '') + '</b>' + (r.recur === '재발' ? '<em class="df-re">재발</em>' : '<em>최초</em>') + '<em id="dfStEm" hidden></em></div>' +
       '<div class="df-dg">' + f('유형', esc(dfKL(r.kind) || '-')) + f('보고자', esc(r.reporter)) + f('제품명', esc(r.product || '-')) + f('Down Time', esc(dfDT(r)) + (m ? ' <small>(' + m + ')</small>' : '')) + f('재발 유무', esc(r.recur)) +
       f('문제점 (원인)', esc(r.problem || '-'), 'w2 pre') + f('조치사항', esc(r.action || '-'), 'w2 pre') + (r.etc ? f('기타', esc(r.etc), 'w2 pre') : '') + '</div>' +
       (ph.length ? '<div class="df-pv" id="dfPv">' + ph.map(function (p, i) { return '<div class="df-pvi"><a class="df-th big" data-i="' + i + '" href="#" target="_blank" rel="noopener"><span>불러오는 중…</span></a>' + (p.c && !p.ch ? '<p>' + esc(p.c) + '</p>' : '') + '</div>'; }).join('') + '</div>' : '') +
+      '<div class="df-pg" id="dfPg"></div>' +
       '<div class="df-btns"><button class="btn-p" type="button" id="dfCopy">텍스트 복사</button>' + (dfMobile() ? '<button class="btn-p" type="button" id="dfShareB">공유</button>' : '') + (dfMine(r) ? '<button class="btn-l" type="button" id="dfMailB">다시 발송</button>' + (me.isAdmin ? '<button class="btn-l" type="button" id="dfTestB">테스트 발송</button>' : '') + '<button class="btn-l" type="button" id="dfEditB">고치기</button><button class="btn-l" type="button" id="dfDel">지우기</button>' : '') + '<button class="btn-l" type="button" id="dfBack">목록으로</button><div id="dfMsg" class="msg"></div></div>' +
       '<p class="act-note">' + esc((r.created_at ? '작성 ' + hm(r.created_at) : '') + (r.updated_at && r.created_at && r.updated_at.slice(0, 16) !== r.created_at.slice(0, 16) ? ' · 고침 ' + hm(r.updated_at) : '')) + '</p></div>';
     if (ph.length) client.storage.from('defect').createSignedUrls(ph.map(function (p) { return p.p; }), 3600).then(function (x) {
@@ -1666,6 +1771,7 @@
       document.querySelectorAll('#dfPv [data-i]').forEach(function (a) { var u = L[+a.getAttribute('data-i')]; u = u && u.signedUrl; if (u) { a.href = u; a.innerHTML = '<img src="' + esc(u) + '" alt="">'; dfUrls[ph[+a.getAttribute('data-i')].p] = u; } else a.innerHTML = '<span>사진 없음</span>'; });
       dfPrefetch(r);
     });
+    dfPgPaint(r);
     $('dfBack').onclick = function () { dfView = 'list'; dfPaint(); };
     if ($('dfMailB')) $('dfMailB').onclick = function () { dfMailSay(dfMail(r.id, true)); };
     if ($('dfTestB')) $('dfTestB').onclick = function () { say('dfMsg', '메일 스크립트 확인 중…', true); dfMailCan().then(function () { dfMailSay(dfMail(r.id, true, true), true); }).catch(function (e) { say('dfMsg', errText(e)); }); };
