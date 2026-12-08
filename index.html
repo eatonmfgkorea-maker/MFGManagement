@@ -1784,6 +1784,7 @@
   }
 
   function dfMobile() { try { return !!navigator.share && matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } }
+  function dfAndroid() { return /Android/i.test(navigator.userAgent || ''); }   // 안드로이드 카카오톡은 공유 받을 때 사진이 있으면 글을 버림 → 사진 공유·글 공유를 따로
   function dfCopyText(t) {
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return false; });
     return Promise.resolve(false);
@@ -1797,11 +1798,11 @@
     Promise.all(ph.map(function (u, i) { return fetch(u).then(function (x) { return x.blob(); }).then(function (bl) { return new File([bl], '불량공지_' + r.d + '_' + (i + 1) + '.jpg', { type: 'image/jpeg' }); }); }))
       .then(function (fs) { dfShareFiles[r.id] = fs; }).catch(function () {});
   }
-  function dfShare(r) {   // 공유 창 → 카카오톡: 글 + 사진
-    var t = dfText(r), files = dfShareFiles[r.id] || [], data = { title: '불량 공지', text: t };
+  function dfShare(r, textOnly) {   // 공유 창 → 카카오톡: 글 + 사진 (textOnly = 글만)
+    var t = dfText(r), files = textOnly ? [] : dfShareFiles[r.id] || [], data = { title: '불량 공지', text: t };
     try { if (files.length && navigator.canShare && navigator.canShare({ files: files })) data.files = files; } catch (e) {}
     dfCopyText(t);   // 카톡이 사진만 받고 글을 빠뜨릴 때 붙여넣을 수 있게
-    navigator.share(data).then(function () { say('dfMsg', '공유했습니다' + (data.files ? ' — 글이 빠졌으면 채팅창에 붙여넣기' : ''), true); })
+    navigator.share(data).then(function () { say('dfMsg', data.files && dfAndroid() ? '사진을 공유했습니다 — 글은 채팅창을 길게 눌러 «붙여넣기» 하거나 «글 공유»를 누르세요' : '공유했습니다' + (data.files ? ' — 글이 빠졌으면 채팅창에 붙여넣기' : ''), true); })
       .catch(function (e) { if (e && e.name === 'AbortError') return; say('dfMsg', '공유 창을 열지 못했습니다 — «텍스트 복사» 후 카톡에 붙여넣으세요'); });
   }
 
@@ -1817,7 +1818,8 @@
       (r.prev_id ? f('과거 동일 불량', pv ? lk(pv) : '지워졌거나 목록에 없는 공지입니다', 'w2') : '') + (nx.length ? f('이후 재발 ' + nx.length + '건', nx.map(lk).join(''), 'w2') : '') + '</div>' +
       (ph.length ? '<div class="df-pv" id="dfPv">' + ph.map(function (p, i) { return '<div class="df-pvi"><a class="df-th big" data-i="' + i + '" href="#" target="_blank" rel="noopener"><span>불러오는 중…</span></a>' + (p.c && !p.ch ? '<p>' + esc(p.c) + '</p>' : '') + '</div>'; }).join('') + '</div>' : '') +
       '<div class="df-pg" id="dfPg"></div>' +
-      '<div class="df-btns"><button class="btn-p" type="button" id="dfCopy">텍스트 복사</button>' + (dfMobile() ? '<button class="btn-p" type="button" id="dfShareB">공유</button>' : '') + (dfMine(r) ? '<button class="btn-l" type="button" id="dfMailB">다시 발송</button>' + (me.isAdmin ? '<button class="btn-l" type="button" id="dfTestB">테스트 발송</button>' : '') + '<button class="btn-l" type="button" id="dfEditB">고치기</button><button class="btn-l" type="button" id="dfDel">지우기</button>' : '') + '<button class="btn-l" type="button" id="dfBack">목록으로</button><div id="dfMsg" class="msg"></div></div>' +
+      '<div class="df-btns"><button class="btn-p" type="button" id="dfCopy">텍스트 복사</button>' + (dfMobile() ? (dfAndroid() && ph.length ? '<button class="btn-p" type="button" id="dfShareB">사진 공유</button><button class="btn-p" type="button" id="dfShareT">글 공유</button>' : '<button class="btn-p" type="button" id="dfShareB">공유</button>') : '') + (dfMine(r) ? '<button class="btn-l" type="button" id="dfMailB">다시 발송</button>' + (me.isAdmin ? '<button class="btn-l" type="button" id="dfTestB">테스트 발송</button>' : '') + '<button class="btn-l" type="button" id="dfEditB">고치기</button><button class="btn-l" type="button" id="dfDel">지우기</button>' : '') + '<button class="btn-l" type="button" id="dfBack">목록으로</button><div id="dfMsg" class="msg"></div></div>' +
+      (dfMobile() && dfAndroid() && ph.length ? '<p class="act-note">안드로이드 카카오톡은 사진과 글을 한 번에 받지 못합니다. «사진 공유» 뒤 채팅창을 길게 눌러 «붙여넣기» 하거나(글은 자동으로 복사됨), «글 공유»를 한 번 더 누르세요.</p>' : '') +
       '<p class="act-note">' + esc((r.created_at ? '작성 ' + hm(r.created_at) : '') + (r.updated_at && r.created_at && r.updated_at.slice(0, 16) !== r.created_at.slice(0, 16) ? ' · 고침 ' + hm(r.updated_at) : '')) + '</p></div>';
     if (ph.length) client.storage.from('defect').createSignedUrls(ph.map(function (p) { return p.p; }), 3600).then(function (x) {
       var L = (x && x.data) || [];
@@ -1831,6 +1833,7 @@
     if ($('dfTestB')) $('dfTestB').onclick = function () { say('dfMsg', '메일 스크립트 확인 중…', true); dfMailCan().then(function () { dfMailSay(dfMail(r.id, true, true), true); }).catch(function (e) { say('dfMsg', errText(e)); }); };
     $('dfCopy').onclick = function () { var t = dfText(r); dfCopyText(t).then(function (ok) { if (ok) say('dfMsg', '복사했습니다', true); else window.prompt('복사하세요', t); }); };
     if ($('dfShareB')) $('dfShareB').onclick = function () { dfShare(r); };
+    if ($('dfShareT')) $('dfShareT').onclick = function () { dfShare(r, true); };
     if ($('dfEditB')) $('dfEditB').onclick = function () {
       dfEdit = r; dfRec = r.recur; dfKind = dfKA(r.kind); dfForm.line = r.line;
       dfFiles = (r.photos || []).map(function (p) { return { path: p.p, w: p.w, h: p.h, c: p.c || '', c0: p.c || '', ch: p.ch || 0, url: dfUrls[p.p] || '' }; });
