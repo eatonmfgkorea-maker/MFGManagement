@@ -311,6 +311,16 @@
   .df-st { display:inline-block; font-size:12px; font-weight:900; padding:1px 7px; border:1.5px solid var(--acc); color:var(--acc); white-space:nowrap; }
   .df-st.dn { border-color:var(--ink); background:var(--ink); color:var(--bg); }
   .df-flt button { height:36px; padding:0 14px; white-space:nowrap; }
+  .df-fl { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:flex-end; margin:10px 0 4px; }
+  .df-fl label { display:flex; flex-direction:column; gap:3px; font-size:12px; font-weight:700; color:var(--muted); }
+  .df-fl select, .df-fl input[type=date] { height:36px; border:1.5px solid var(--ink); border-radius:2px; background:#F7F6F2; padding:0 8px; font:inherit; font-size:14px; color:var(--ink); min-width:92px; max-width:190px; }
+  .df-fl select.on, .df-fl input.on { background:#fff; border-color:var(--acc); }
+  .df-fl .dt { flex-direction:row; align-items:flex-end; gap:6px; }
+  .df-fl .dt > span { display:flex; flex-direction:column; gap:3px; }
+  .df-fl .dt i { font-style:normal; padding-bottom:9px; }
+  .df-fl button { height:36px; padding:0 14px; border:1.5px solid var(--ink); border-radius:2px; background:none; font:inherit; font-size:13px; font-weight:700; color:var(--ink); cursor:pointer; }
+  .df-fl button[hidden] { display:none; }
+  .df-cnt { font-size:13px; color:var(--muted); margin:6px 0 0; }
   .df-dh em.df-op { color:var(--acc); }
   .df-dh em.df-dn { background:var(--ink); color:var(--bg); border-color:var(--ink); }
   .df-pg { margin-top:22px; border-top:2px solid var(--ink); padding-top:14px; }
@@ -1383,7 +1393,7 @@
   var DF_PLAN_LINE = { '1PC': '1PC', '2PC': '2PC', 'A/FLVV': 'Auto Module FLVV', 'M/FLVV': 'Manual FLVV', 'C/FLVV': 'Combo FLVV', 'A/GVV': 'Auto GVV', 'M/GVV': 'New(MNL) GVV', 'LVS': 'LVS', 'UCC': 'UCC', 'MEM': 'Membrane', 'FTIV': 'FTIV', 'New ICV': 'New ICV', 'Old ICV': 'Old ICV' };
   var DF_KINDS = ['설비', '자재', '품질'];
   var DF_MAIL_URL = 'https://script.google.com/macros/s/AKfycbzeEfPyQWHFUWeKBXalMVTUy4GtaWcVfq4A9UAvp1biOq2snfiCiNYhtIap7R_41nP_/exec';   // «불량 공지 메일» 웹앱 (관리자 화면에서 바꾸면 그 값 우선)
-  var dfLists = null, dfRows = null, dfView = 'new', dfCur = null, dfEdit = null, dfFiles = [], dfRec = '최초', dfKind = [], dfAfterLogin = false, dfUrls = {}, dfProg = null, dfFlt = 'open', dfPgEd = null, dfPrev = null, dfMails = null;
+  var dfLists = null, dfRows = null, dfView = 'new', dfCur = null, dfEdit = null, dfFiles = [], dfRec = '최초', dfKind = [], dfAfterLogin = false, dfUrls = {}, dfProg = null, dfFlt = 'open', dfPgEd = null, dfPrev = null, dfMails = null, dfF = {};
   function dfMine(r) { return me && (me.isAdmin || String(r.created_by || '').toLowerCase() === String(me.email || '').toLowerCase()); }
   // 진행 내용 · 완료 처리 — 표 defect_progress (kind prog 진행 / done 완료 / reopen 다시 진행중). 완료 여부 = 가장 나중에 쓴 done·reopen 이 done 인가. 표가 없으면(SQL 전) dfProg=null → 예전 화면 그대로
   // 재발 → 과거 공지 하나 고르기: defect_notices.prev_id (SQL 261208 전에는 칸이 없어 고르기만 숨김)
@@ -1770,15 +1780,43 @@
   // ---------- 목록 ----------
   function dfPaintList(b) {
     var P = !!dfProg, all = dfRows || [], nD = P ? all.filter(function (r) { return dfSt(r).done; }).length : 0;
-    b.innerHTML = '<div class="act-ctl">' + (P ? '<div class="seg df-flt" id="dfFlt"><button type="button" data-f="open">진행중 ' + (all.length - nD) + '</button><button type="button" data-f="done">완료 ' + nD + '</button><button type="button" data-f="all">전체 ' + all.length + '</button></div>' : '') + '<input type="search" id="dfQ" placeholder="라인 · 공정 · 제품명 · 보고자 · 내용 찾기" value="' + esc(dfForm.q || '') + '"></div><div id="dfTbl"></div>';
+    b.innerHTML = '<div class="act-ctl">' + (P ? '<div class="seg df-flt" id="dfFlt"><button type="button" data-f="open"></button><button type="button" data-f="done"></button><button type="button" data-f="all"></button></div>' : '') + '<input type="search" id="dfQ" placeholder="내용 찾기 (문제점 · 조치 · 진행 내용 등)" value="' + esc(dfForm.q || '') + '"></div>' +
+      '<div class="df-fl" id="dfFl"><label class="dt"><span>일자<input type="date" data-k="from"></span><i>~</i><span>&nbsp;<input type="date" data-k="to"></span></label>' +
+      [['kind', '유형'], ['line', '라인'], ['proc', '공정'], ['product', '제품명'], ['reporter', '보고자'], ['recur', '재발']].map(function (x) { return '<label>' + x[1] + '<select data-k="' + x[0] + '"></select></label>'; }).join('') +
+      '<button type="button" id="dfFx" hidden>찾기 조건 지우기</button></div><p class="df-cnt" id="dfCnt"></p><div id="dfTbl"></div>';
+    // 고르는 값은 지금 있는 공지에서 뽑음 (공정은 고른 라인, 제품명은 고른 라인·공정 안에서)
+    var uniq = function (rows, f) { var o = {}; rows.forEach(function (r) { var v = f(r); (Array.isArray(v) ? v : [v]).forEach(function (k) { k = String(k || '').trim(); if (k) o[k] = (o[k] || 0) + 1; }); }); return Object.keys(o).sort(function (a, c) { return a.localeCompare(c, 'ko'); }); };
+    var opts = function () {
+      var inL = all.filter(function (r) { return !dfF.line || r.line === dfF.line; }), inP = inL.filter(function (r) { return !dfF.proc || r.proc === dfF.proc; });
+      var L = { kind: uniq(all, function (r) { return String(r.kind || '').split(','); }), line: uniq(all, function (r) { return r.line; }), proc: uniq(inL, function (r) { return r.proc; }), product: uniq(inP, function (r) { return r.product; }), reporter: uniq(all, function (r) { return r.reporter; }), recur: ['최초', '재발'] };
+      Object.keys(L).forEach(function (k) {
+        var el = b.querySelector('#dfFl select[data-k="' + k + '"]'); if (dfF[k] && L[k].indexOf(dfF[k]) < 0) dfF[k] = '';
+        el.innerHTML = '<option value="">전체</option>' + L[k].map(function (v) { return '<option' + (v === dfF[k] ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
+        el.classList.toggle('on', !!dfF[k]);
+      });
+      b.querySelectorAll('#dfFl input[type=date]').forEach(function (el) { var k = el.getAttribute('data-k'); if (el.value !== (dfF[k] || '')) el.value = dfF[k] || ''; el.classList.toggle('on', !!dfF[k]); });
+      $('dfFx').hidden = !Object.keys(dfF).some(function (k) { return dfF[k]; }) && !$('dfQ').value;
+    };
     var draw = function () {
       var q = String($('dfQ').value || '').toLowerCase().replace(/\s+/g, ''); dfForm.q = $('dfQ').value;
-      document.querySelectorAll('#dfFlt button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-f') === dfFlt); });
-      var rows = all.filter(function (r) {
+      opts();
+      var base = all.filter(function (r) {   // 상태(진행중·완료)를 뺀 나머지 조건
+        if (dfF.from && r.d < dfF.from) return false;
+        if (dfF.to && r.d > dfF.to) return false;
+        if (dfF.kind && String(r.kind || '').split(',').indexOf(dfF.kind) < 0) return false;
+        if (dfF.line && r.line !== dfF.line) return false;
+        if (dfF.proc && r.proc !== dfF.proc) return false;
+        if (dfF.product && String(r.product || '').trim() !== dfF.product) return false;
+        if (dfF.reporter && r.reporter !== dfF.reporter) return false;
+        if (dfF.recur && r.recur !== dfF.recur) return false;
         var S = P ? dfSt(r) : null;
-        if (P && dfFlt !== 'all' && (dfFlt === 'done') !== !!S.done) return false;
         return !q || [r.d, r.kind, r.line, r.proc, r.product, r.reporter, r.problem, r.action, r.etc, r.recur].concat(S ? S.L.map(function (x) { return x.body; }) : []).join(' ').toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0;
       });
+      var nDone = P ? base.filter(function (r) { return dfSt(r).done; }).length : 0, cnt = { open: base.length - nDone, done: nDone, all: base.length };
+      document.querySelectorAll('#dfFlt button').forEach(function (x) { var f = x.getAttribute('data-f'); x.classList.toggle('on', f === dfFlt); x.textContent = (f === 'open' ? '진행중 ' : f === 'done' ? '완료 ' : '전체 ') + cnt[f]; });
+      var rows = base.filter(function (r) { return !P || dfFlt === 'all' || (dfFlt === 'done') === !!dfSt(r).done; });
+      var filtered = !$('dfFx').hidden; q = q || (filtered ? '1' : '');
+      $('dfCnt').textContent = filtered ? '찾은 공지 ' + rows.length + '건 (전체 ' + all.length + '건 중)' : '';
       $('dfTbl').innerHTML = rows.length ? '<div class="tbl-wrap"><table class="at df-t"><thead><tr><th class="l">날짜</th>' + (P ? '<th class="l">상태</th>' : '') + '<th class="l">유형</th><th class="l">라인</th><th class="l">공정</th><th class="l">제품명</th><th class="l">보고자</th><th>Down Time</th><th class="l">문제점</th>' + (P ? '<th class="l">진행 내용</th>' : '') + '<th>재발</th><th>사진</th>' + (dfMails ? '<th>메일</th>' : '') + '</tr></thead><tbody>' +
         rows.map(function (r) {
           var m = dfDur(dfT(r.dt_start), dfT(r.dt_end)), S = P ? dfSt(r) : null;
@@ -1792,6 +1830,8 @@
       $('dfTbl').querySelectorAll('tr[data-id]').forEach(function (tr) { tr.onclick = function () { var id = +tr.getAttribute('data-id'); dfCur = dfRows.filter(function (x) { return x.id === id; })[0]; dfPgEd = null; dfView = 'det'; dfPaint(); }; });
     };
     document.querySelectorAll('#dfFlt button').forEach(function (x) { x.onclick = function () { dfFlt = x.getAttribute('data-f'); draw(); }; });
+    b.querySelectorAll('#dfFl select, #dfFl input[type=date]').forEach(function (el) { el.onchange = function () { dfF[el.getAttribute('data-k')] = el.value; draw(); }; });
+    $('dfFx').onclick = function () { dfF = {}; $('dfQ').value = ''; draw(); };
     $('dfQ').oninput = draw; draw();
   }
   // ---------- 진행 내용 · 완료 처리 (로그인한 사람 누구나 쓰기, 고치기·지우기는 쓴 사람·관리자) ----------
