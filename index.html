@@ -310,6 +310,8 @@
   .pm table.at.df-t td.df-pgc { max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--sub); }
   .df-st { display:inline-block; font-size:12px; font-weight:900; padding:1px 7px; border:1.5px solid var(--acc); color:var(--acc); white-space:nowrap; }
   .df-st.dn { border-color:var(--ink); background:var(--ink); color:var(--bg); }
+  .btn-xl { height:36px; padding:0 14px; border:1.5px solid var(--ink); border-radius:2px; background:var(--ink); color:#F7F6F2; font:inherit; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; }
+  .btn-xl:disabled { opacity:.45; cursor:default; }
   .df-flt button { height:36px; padding:0 14px; white-space:nowrap; }
   .df-fl { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:flex-end; margin:10px 0 4px; }
   .df-fl label { display:flex; flex-direction:column; gap:3px; font-size:12px; font-weight:700; color:var(--muted); }
@@ -1775,7 +1777,7 @@
   // ---------- 목록 ----------
   function dfPaintList(b) {
     var P = !!dfProg, all = dfRows || [], nD = P ? all.filter(function (r) { return dfSt(r).done; }).length : 0;
-    b.innerHTML = '<div class="act-ctl">' + (P ? '<div class="seg df-flt" id="dfFlt"><button type="button" data-f="open"></button><button type="button" data-f="done"></button><button type="button" data-f="all"></button></div>' : '') + '<input type="search" id="dfQ" placeholder="내용 찾기 (문제점 · 조치 · 진행 내용 등)" value="' + esc(dfForm.q || '') + '"></div>' +
+    b.innerHTML = '<div class="act-ctl">' + (P ? '<div class="seg df-flt" id="dfFlt"><button type="button" data-f="open"></button><button type="button" data-f="done"></button><button type="button" data-f="all"></button></div>' : '') + '<input type="search" id="dfQ" placeholder="내용 찾기 (문제점 · 조치 · 진행 내용 등)" value="' + esc(dfForm.q || '') + '"><button type="button" class="btn-xl" id="dfXl">엑셀 다운로드</button></div>' +
       '<div class="df-fl" id="dfFl"><label class="dt"><span>일자<input type="date" data-k="from"></span><i>~</i><span>&nbsp;<input type="date" data-k="to"></span></label>' +
       [['kind', '유형'], ['line', '라인'], ['proc', '공정'], ['product', '제품명'], ['reporter', '보고자'], ['recur', '재발']].map(function (x) { return '<label>' + x[1] + '<select data-k="' + x[0] + '"></select></label>'; }).join('') +
       '<button type="button" id="dfFx" hidden>찾기 조건 지우기</button></div><p class="df-cnt" id="dfCnt"></p><div id="dfTbl"></div>';
@@ -1792,6 +1794,7 @@
       b.querySelectorAll('#dfFl input[type=date]').forEach(function (el) { var k = el.getAttribute('data-k'); if (el.value !== (dfF[k] || '')) el.value = dfF[k] || ''; el.classList.toggle('on', !!dfF[k]); });
       $('dfFx').hidden = !Object.keys(dfF).some(function (k) { return dfF[k]; }) && !$('dfQ').value;
     };
+    var shown = [];
     var draw = function () {
       var q = String($('dfQ').value || '').toLowerCase().replace(/\s+/g, ''); dfForm.q = $('dfQ').value;
       opts();
@@ -1810,6 +1813,7 @@
       var nDone = P ? base.filter(function (r) { return dfSt(r).done; }).length : 0, cnt = { open: base.length - nDone, done: nDone, all: base.length };
       document.querySelectorAll('#dfFlt button').forEach(function (x) { var f = x.getAttribute('data-f'); x.classList.toggle('on', f === dfFlt); x.textContent = (f === 'open' ? '진행중 ' : f === 'done' ? '완료 ' : '전체 ') + cnt[f]; });
       var rows = base.filter(function (r) { return !P || dfFlt === 'all' || (dfFlt === 'done') === !!dfSt(r).done; });
+      shown = rows; $('dfXl').disabled = !rows.length;
       var filtered = !$('dfFx').hidden; q = q || (filtered ? '1' : '');
       $('dfCnt').textContent = filtered ? '찾은 공지 ' + rows.length + '건 (전체 ' + all.length + '건 중)' : '';
       $('dfTbl').innerHTML = rows.length ? '<div class="tbl-wrap"><table class="at df-t"><thead><tr><th class="l">날짜</th>' + (P ? '<th class="l">상태</th>' : '') + '<th class="l">유형</th><th class="l">라인</th><th class="l">공정</th><th class="l">제품명</th><th class="l">보고자</th><th>Down Time</th><th class="l">문제점</th>' + (P ? '<th class="l">진행 내용</th>' : '') + '<th>재발</th><th>사진</th>' + (dfMails ? '<th>메일</th>' : '') + '</tr></thead><tbody>' +
@@ -1827,7 +1831,52 @@
     document.querySelectorAll('#dfFlt button').forEach(function (x) { x.onclick = function () { dfFlt = x.getAttribute('data-f'); draw(); }; });
     b.querySelectorAll('#dfFl select, #dfFl input[type=date]').forEach(function (el) { el.onchange = function () { dfF[el.getAttribute('data-k')] = el.value; draw(); }; });
     $('dfFx').onclick = function () { dfF = {}; $('dfQ').value = ''; draw(); };
+    $('dfXl').onclick = function () {
+      var x = this; x.disabled = true; x.textContent = '만드는 중…';
+      dfXlsx(shown).then(function () { x.textContent = '엑셀 다운로드'; x.disabled = false; }, function () { x.textContent = '실패 — 다시 누르기'; x.disabled = false; });
+    };
     $('dfQ').oninput = draw; draw();
+  }
+  // 목록 엑셀 내려받기 — 지금 화면에 보이는 공지(상태·찾기 조건 적용)만. 서식용 xlsx-js-style 은 BOM 의 window.XLSX 를 덮어쓰지 않게 따로 불러옴
+  var dfXS = null;
+  function dfLoadXS() {
+    if (!dfXS) dfXS = fetch('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (code) { var ex = {}; new Function('exports', 'module', 'define', 'require', code)(ex, undefined, undefined, undefined); if (!ex.writeFile) throw new Error('xlsx'); return ex; })
+      .catch(function (e) { dfXS = null; throw e; });
+    return dfXS;
+  }
+  function dfXlsx(rows) {
+    return dfLoadXS().then(function (X) {
+      var P = !!dfProg, line = { style: 'thin', color: { rgb: '000000' } }, bd = { top: line, bottom: line, left: line, right: line }, font = { name: '맑은 고딕', sz: 11 };
+      var ser = function (d) { var m = /^(\d+)-(\d+)-(\d+)/.exec(d || ''); return m ? Math.round(Date.UTC(+m[1], m[2] - 1, +m[3]) / 864e5) + 25569 : ''; };
+      // [머리글, 너비, 값, 종류(d 날짜 · n 숫자 · t 긴 글)]
+      var C = [['No.', 6, function (r, i) { return i + 1; }, 'n'], ['발생일', 12, function (r) { return ser(r.d); }, 'd']]
+        .concat(P ? [['상태', 9, function (r) { return dfSt(r).done ? '완료' : '진행중'; }], ['완료일', 12, function (r) { var s = dfSt(r).done; return s ? ser(s.d) : ''; }, 'd']] : [])
+        .concat([['유형', 16, function (r) { return dfKA(r.kind).join(', '); }], ['라인', 7, function (r) { return r.line; }], ['공정', 14, function (r) { return r.proc; }], ['제품명', 16, function (r) { return r.product; }], ['보고자', 13, function (r) { return r.reporter; }],
+          ['Down Time', 15, function (r) { return r.dt_start || r.dt_end ? dfT(r.dt_start) + ' ~ ' + dfT(r.dt_end) : ''; }], ['Down Time(분)', 14, function (r) { var m = parseInt(dfDur(dfT(r.dt_start), dfT(r.dt_end)), 10); return isNaN(m) ? '' : m; }, 'n'],
+          ['문제점', 50, function (r) { return r.problem; }, 't'], ['조치사항', 40, function (r) { return r.action; }, 't']])
+        .concat(P ? [['진행 내용', 50, function (r) { return dfSt(r).L.map(function (x) { return dfMD(x.d) + ' ' + (x.kind === 'done' ? '[완료] ' : x.kind === 'reopen' ? '[다시 진행중] ' : '') + (x.body || ''); }).join('\n'); }, 't']] : [])
+        .concat([['기타', 24, function (r) { return r.etc; }, 't'], ['재발', 8, function (r) { return r.recur; }], ['과거 발생일', 12, function (r) { var o = r.prev_id && dfById(r.prev_id); return o ? ser(o.d) : ''; }, 'd'], ['사진 수', 8, function (r) { return (r.photos || []).length || ''; }, 'n']]);
+      var ws = {}, hs = [{ hpt: 20 }];
+      var put = function (R, c, v, st) { ws[X.utils.encode_cell({ r: R, c: c })] = { v: v, t: typeof v === 'number' ? 'n' : 's', s: st, z: st.numFmt }; };
+      C.forEach(function (c, j) { put(0, j, c[0], { font: { name: font.name, sz: 11, bold: true }, fill: { fgColor: { rgb: 'DDEBF7' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: bd }); });
+      rows.forEach(function (r, i) {
+        var n = 1;
+        C.forEach(function (c, j) {
+          var v = c[2](r, i); if (v == null) v = ''; if (typeof v === 'string') v = v.replace(/\r\n?/g, '\n').trim().slice(0, 32000);
+          var st = { font: font, border: bd, alignment: { horizontal: c[3] === 't' ? 'left' : 'center', vertical: 'center', wrapText: true } };
+          if (c[3] === 'd') st.numFmt = 'yyyy-mm-dd';
+          put(i + 1, j, v, st);
+          if (typeof v === 'string') n = Math.max(n, v.split('\n').reduce(function (a, t) { var w = 0; for (var k = 0; k < t.length; k++) w += t.charCodeAt(k) > 255 ? 2 : 1.1; return a + Math.max(1, Math.ceil(w / (c[1] - 2))); }, 0));
+        });
+        hs.push({ hpt: Math.min(409, n * 17 + 3) });
+      });
+      ws['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: C.length - 1 } });
+      ws['!cols'] = C.map(function (c) { return { wch: c[1] }; }); ws['!rows'] = hs;
+      var wb = X.utils.book_new(), d = new Date(), p2 = function (x) { return ('0' + x).slice(-2); };
+      X.utils.book_append_sheet(wb, ws, '불량공지');
+      X.writeFile(wb, '불량공지_목록_' + String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + '.xlsx');
+    });
   }
   // ---------- 진행 내용 · 완료 처리 (로그인한 사람 누구나 쓰기, 고치기·지우기는 쓴 사람·관리자) ----------
   function dfPgPaint(r) {
