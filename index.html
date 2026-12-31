@@ -468,23 +468,28 @@
     </section>
 
     <section>
-      <div class="grp-head"><h2>People</h2><span>사람 · 1개</span></div>
+      <div class="grp-head"><h2>People</h2><span>사람 · 지원 · 2개</span></div>
       <a class="item" data-app="training" href="https://eatonmfgkorea-maker.github.io/Training" target="_blank" rel="noopener">
         <span class="num">06</span>
         <span class="txt"><span class="nm">교육일지</span><span class="ds">공정별 교육 이력 · 스킬 매트릭스 · 일정</span></span>
         <span class="end"><span class="tag">로그인</span><svg class="arr" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 13h15M14 6l7 7-7 7"/></svg></span>
+      </a>
+      <a class="item" href="https://eatonmfgkorea-maker.github.io/office/" target="_blank" rel="noopener">
+        <span class="num">07</span>
+        <span class="txt"><span class="nm">사무용품신청</span><span class="ds">물품 신청 · 지난 신청 가져오기 · 불출 완료</span></span>
+        <span class="end"><span class="tag" id="offTag">로그인</span><svg class="arr" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 13h15M14 6l7 7-7 7"/></svg></span>
       </a>
     </section>
 
     <section>
       <div class="grp-head"><h2>CI · EHS</h2><span class="gh-r"><button type="button" id="actBtn" class="btn-plan">참여 현황</button><span>개선 · 안전 · 2개</span></span></div>
       <a class="item" href="https://eatonkorea.github.io/suggestion/" target="_blank" rel="noopener">
-        <span class="num">07</span>
+        <span class="num">08</span>
         <span class="txt"><span class="nm">제안서</span><span class="ds">직원 개선 제안 접수</span></span>
         <span class="end"><span class="tag open">누구나</span><svg class="arr" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 13h15M14 6l7 7-7 7"/></svg></span>
       </a>
       <a class="item" href="https://eatonkorea.github.io/eatonsio/" target="_blank" rel="noopener">
-        <span class="num">08</span>
+        <span class="num">09</span>
         <span class="txt"><span class="nm">SIO</span><span class="ds">안전관찰 보고 (Safety Improvement Observation)</span></span>
         <span class="end"><span class="tag open">누구나</span><svg class="arr" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 13h15M14 6l7 7-7 7"/></svg></span>
       </a>
@@ -548,6 +553,7 @@
     var a = $('acct');
     if (!me) { a.innerHTML = '<button id="acctLogin" class="btn-login" type="button">로그인</button>'; $('acctLogin').onclick = openLogin; }
     else { a.innerHTML = '<button id="acctBtn" class="btn-me" type="button"><span>' + esc(me.name) + '</span><span class="me-role">' + (me.isAdmin ? '관리자' : '로그인됨') + ' ▾</span></button>'; $('acctBtn').onclick = toggleMenu; }
+    $('offTag').className = me ? 'tag fill' : 'tag'; $('offTag').textContent = me ? '사용 가능' : '로그인'; // 사무용품신청: 로그인한 사람 누구나
     document.querySelectorAll('a.item[data-app]').forEach(function (c) {
       var k = c.getAttribute('data-app'), tag = c.querySelector('.tag');
       c.classList.remove('locked');
